@@ -29,6 +29,22 @@ importers:
 
   packages/core: {}
 
+  packages/guard:
+    dependencies:
+      '@synclane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@types/react':
+        specifier: ^19.1.0
+        version: 19.3.4
+      jsdom:
+        specifier: ^26.1.0
+        version: 26.1.0
+      react:
+        specifier: ^19.1.0
+        version: 19.3.1
+
   packages/mfe:
     dependencies:
       '@synclane/core':
