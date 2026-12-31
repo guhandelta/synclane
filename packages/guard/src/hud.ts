@@ -104,7 +104,7 @@ export function mountGuardHud(
       msg.textContent = f.message;
       const meta = document.createElement('div');
       meta.className = 'meta';
-      const parts = [f.type];
+      const parts: string[] = [f.type];
       if (f.sourceMfe) parts.push(`mfe:${f.sourceMfe}`);
       if (f.storeId) parts.push(`${f.storeId}${f.epoch !== undefined ? `@T${f.epoch}` : ''}`);
       meta.textContent = parts.join(' · ');
