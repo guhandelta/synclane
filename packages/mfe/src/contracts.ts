@@ -4,7 +4,7 @@ import type { CommitMetaInput, Epoch, MVCCStore, SnapshotRecord } from '@synclan
  * Declares ownership and optional runtime validation for a single top-level slice
  * of a shared monorepo MVCC store.
  */
-export interface SliceContract<TState extends Record<string, unknown>, K extends keyof TState> {
+export interface SliceContract<TState extends object, K extends keyof TState> {
   readonly slice: K;
   /** One or more MFE identifiers authorized to mutate this slice. */
   readonly owners: readonly string[];
@@ -12,7 +12,7 @@ export interface SliceContract<TState extends Record<string, unknown>, K extends
   readonly validate?: (nextValue: TState[K]) => boolean | string;
 }
 
-export type SliceContractMap<TState extends Record<string, unknown>> = {
+export type SliceContractMap<TState extends object> = {
   readonly [K in keyof TState]?: SliceContract<TState, K>;
 };
 
@@ -62,13 +62,13 @@ export class SliceValidationError extends Error {
  * monorepo slice contracts in a `packages/contracts` workspace.
  */
 export function defineSliceContract<
-  TState extends Record<string, unknown>,
+  TState extends object,
   K extends keyof TState,
 >(contract: SliceContract<TState, K>): SliceContract<TState, K> {
   return contract;
 }
 
-export interface ScopedMfeClientOptions<TState extends Record<string, unknown>> {
+export interface ScopedMfeClientOptions<TState extends object> {
   /** Identity of the calling microfrontend (automatically stamped as `sourceMfe`). */
   readonly mfeId: string;
   /** Slice ownership & validation rules for this store. */
@@ -79,7 +79,7 @@ export interface ScopedMfeClientOptions<TState extends Record<string, unknown>> 
   readonly onWarn?: (message: string) => void;
 }
 
-export interface ScopedMfeClient<TState extends Record<string, unknown>> {
+export interface ScopedMfeClient<TState extends object> {
   readonly mfeId: string;
   readonly store: MVCCStore<TState>;
   /** Reads the full or projected `HEAD` state. */
@@ -103,7 +103,7 @@ export interface ScopedMfeClient<TState extends Record<string, unknown>> {
  * Creates a contract-enforced MFE client over a shared `MVCCStore`, preventing
  * accidental cross-MFE slice mutations while keeping read access universal.
  */
-export function createScopedMfeClient<TState extends Record<string, unknown>>(
+export function createScopedMfeClient<TState extends object>(
   store: MVCCStore<TState>,
   options: ScopedMfeClientOptions<TState>,
 ): ScopedMfeClient<TState> {
