@@ -53,7 +53,7 @@ export function App() {
       <div>
         <h1 style={{ margin: '0 0 6px', fontSize: 22 }}>@synclane/* Polyglot MFE Demo</h1>
         <p style={{ margin: 0, fontSize: 13, color: '#9ca3af' }}>
-          Start the Web Component background ticker, then switch tabs in React 19 and watch the SyncLane Guard HUD.
+          Start the Web Component background ticker, pin the Signals MFE epoch or switch tabs in React 19, and watch the SyncLane Guard HUD.
         </p>
       </div>
 
@@ -64,6 +64,9 @@ export function App() {
 
       {/* Framework-less Web Component MFE */}
       <mfe-ticker-wc />
+
+      {/* Transition-aware Signals MFE (@synclane/signals) */}
+      <mfe-signals-wc />
 
       {/* React 19 MFE wrapped in coordinated MVCC SyncLaneBoundary */}
       <SyncLaneBoundary store={catalogStore}>
@@ -77,6 +80,7 @@ declare module 'react' {
   namespace JSX {
     interface IntrinsicElements {
       'mfe-ticker-wc': Record<string, never>;
+      'mfe-signals-wc': Record<string, never>;
     }
   }
 }

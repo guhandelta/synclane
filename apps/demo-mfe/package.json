@@ -14,6 +14,7 @@
     "@synclane/guard": "workspace:*",
     "@synclane/mfe": "workspace:*",
     "@synclane/react": "workspace:*",
+    "@synclane/signals": "workspace:*",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },

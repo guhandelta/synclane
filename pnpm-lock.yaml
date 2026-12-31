@@ -41,6 +41,9 @@ importers:
       '@synclane/react':
         specifier: workspace:*
         version: link:../../packages/react
+      '@synclane/signals':
+        specifier: workspace:*
+        version: link:../../packages/signals
       react:
         specifier: ^19.1.0
         version: 19.3.1
