@@ -29,6 +29,16 @@ importers:
 
   packages/core: {}
 
+  packages/mfe:
+    dependencies:
+      '@synclane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      jsdom:
+        specifier: ^26.1.0
+        version: 26.1.0
+
   packages/react:
     dependencies:
       '@synclane/core':
