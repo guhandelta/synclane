@@ -11,12 +11,13 @@
 - **Versioned Schema Lenses**: `WeakMap`-memoized projections (`readLens('v1')`) enabling independent MFE deployments while preserving `Object.is` referential stability.
 - **Proxy-Tracked Snapshot Memoization (`@synclane/core/snapshot`)**: Prevents `getSnapshot` fresh-reference caching errors automatically.
 
-## Workspace Packages (v0.1 Ready)
+## Workspace Packages
 
 | Package | Subpaths | Description |
 | :--- | :--- | :--- |
 | `@synclane/core` | `.`, `./snapshot`, `./server` | Zero-dependency MVCC kernel, lease pinning, SSR-safe bus, Schema Lenses, and `createStableSnapshot` |
 | `@synclane/react` | `.`, `./zustand`, `./redux` | React 18/19 concurrent bridge (`<SyncLaneBoundary>`, `useHead`, `useConcurrent`, `useLens`, `wrapZustand`, `wrapRedux`) |
+| `@synclane/signals` | `.`, `./solid`, `./svelte`, `./vue`, `./angular`, `./tc39` | Transition-aware MVCC signal adapters with cross-MFE epoch pinning and zero hard framework deps |
 | `@synclane/mfe` | `.`, `./wc`, `./transport`, `./contracts` | Web Components controller (`scheduler.postTask`), `BroadcastChannel`/`MessagePort` epoch sync, and monorepo slice ownership contracts |
 | `@synclane/guard` | `.`, `./vite`, `./test` | Vite instrumentation plugin, Shadow DOM Sync-Fallback HUD, cross-MFE blame traces, and Vitest/Playwright CI assertions |
 
