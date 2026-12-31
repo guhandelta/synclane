@@ -80,37 +80,45 @@ export function createMVCCStore<T>(options: MVCCStoreOptions<T>): MVCCStore<T> {
   const lenses = new Map<string, RegisteredLens<T, unknown>>();
 
   const vacuum = (): void => {
-    if (ringBuffer.size <= maxHistory) return;
-
     const currentTime = now();
-    for (const [epoch] of ringBuffer) {
-      if (ringBuffer.size <= maxHistory) break;
-      if (epoch === headEpoch) continue;
 
-      const epochLeases = leases.get(epoch);
-      if (epochLeases && epochLeases.size > 0) {
-        for (const [token, leasedAt] of epochLeases) {
-          const leaseAgeMs = currentTime - leasedAt;
-          if (leaseAgeMs > maxPinMs) {
-            epochLeases.delete(token);
-            bus.emitTelemetry({
-              type: 'pin_expired',
-              storeId: id,
-              epoch,
-              leaseAgeMs,
-              timestamp: currentTime,
-            });
-          }
+    // 1. Expire any leaked leases older than maxPinMs
+    for (const [epoch, epochLeases] of leases) {
+      for (const [token, leasedAt] of epochLeases) {
+        const leaseAgeMs = currentTime - leasedAt;
+        if (leaseAgeMs > maxPinMs) {
+          epochLeases.delete(token);
+          bus.emitTelemetry({
+            type: 'pin_expired',
+            storeId: id,
+            epoch,
+            leaseAgeMs,
+            timestamp: currentTime,
+          });
         }
-
-        if (epochLeases.size > 0) {
-          // Still actively pinned by a live transition/suspended render.
-          continue;
-        }
+      }
+      if (epochLeases.size === 0) {
         leases.delete(epoch);
       }
+    }
+
+    // 2. Evict oldest unpinned snapshots whenever unpinned history exceeds maxHistory
+    let unpinnedCount = 0;
+    for (const epoch of ringBuffer.keys()) {
+      if (!leases.has(epoch)) {
+        unpinnedCount++;
+      }
+    }
+
+    if (unpinnedCount <= maxHistory) return;
+
+    for (const epoch of ringBuffer.keys()) {
+      if (unpinnedCount <= maxHistory) break;
+      if (epoch === headEpoch) continue;
+      if (leases.has(epoch)) continue;
 
       ringBuffer.delete(epoch);
+      unpinnedCount--;
     }
   };
 
