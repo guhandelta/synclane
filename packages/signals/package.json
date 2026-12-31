@@ -1,6 +1,6 @@
 {
   "name": "@synclane/signals",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Transition-aware MVCC signal adapters for Solid, Svelte 5, Vue 3, Angular Signals, and TC39 Signals powered by @synclane/core.",
   "license": "MIT",
   "type": "module",
