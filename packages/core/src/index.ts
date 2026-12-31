@@ -4,8 +4,8 @@ export {
   createSyncLaneBus,
   getSyncLaneBus,
 } from './bus.js';
-export { createStableSnapshot } from './snapshot.js';
-export type { StableSnapshotOptions } from './snapshot.js';
+export { createStableSnapshot, shallowEqual } from './snapshot.js';
+export type { StableSnapshotOptions, StableSnapshotReader } from './snapshot.js';
 export { createMVCCStore } from './store.js';
 export type {
   CommitMeta,

@@ -1,5 +1,5 @@
 import type { Epoch, LanePriority, MVCCStore } from '@synclane/core';
-import { createStableSnapshot } from '@synclane/core/snapshot';
+import { createStableSnapshot, shallowEqual } from '@synclane/core/snapshot';
 import {
   startTransition,
   useCallback,
@@ -15,19 +15,21 @@ import { BoundaryContext } from './context.js';
 export interface SyncLaneHookOptions<TSelected> {
   /**
    * Optional custom equality function for derived selector results.
-   * Defaults to `Object.is`.
+   * Defaults to `shallowEqual` when a `selector` is provided, or `Object.is` otherwise.
    */
   equals?: (prev: TSelected, next: TSelected) => boolean;
 }
 
 const identity = <T,>(value: T): T => value;
+const noopSubscribe = () => () => {};
 
 /**
  * Urgent / `HEAD` lane hook backed by `useSyncExternalStore`.
  *
  * - Automatically stabilizes `subscribe` so inline usage never thrashes subscriptions.
- * - Wraps derived selectors in `createStableSnapshot` so returning fresh object/array
- *   literals never triggers React's `getSnapshot` caching errors.
+ * - Wraps derived selectors in `createStableSnapshot` + `shallowEqual` so inline selectors
+ *   (including prop-dependent closures) stay fresh on prop changes while never triggering
+ *   React's `getSnapshot` caching errors.
  * - Automatically wires `getServerSnapshot` for SSR hydration.
  */
 export function useHead<TState, TSelected = TState>(
@@ -35,8 +37,10 @@ export function useHead<TState, TSelected = TState>(
   selector?: (state: TState) => TSelected,
   options?: SyncLaneHookOptions<TSelected>,
 ): TSelected {
-  const selectorRef = useRef(selector ?? (identity as (state: TState) => TSelected));
-  selectorRef.current = selector ?? (identity as (state: TState) => TSelected);
+  const effectiveSelector = selector ?? (identity as (state: TState) => TSelected);
+  const selectorRef = useRef(effectiveSelector);
+  const selectorChanged = selectorRef.current !== effectiveSelector;
+  selectorRef.current = effectiveSelector;
 
   const equalsRef = useRef(options?.equals);
   equalsRef.current = options?.equals;
@@ -46,21 +50,32 @@ export function useHead<TState, TSelected = TState>(
     [store],
   );
 
-  const stableGetSnapshot = useMemo(() => {
-    if (!selector) {
-      return () => store.getState() as unknown as TSelected;
+  const hasSelector = Boolean(selector);
+
+  const stableReader = useMemo(() => {
+    if (!hasSelector) {
+      return null;
     }
     return createStableSnapshot(
       () => store.getState(),
       (state) => selectorRef.current(state),
       {
         equals: (prev, next) =>
-          equalsRef.current ? equalsRef.current(prev, next) : Object.is(prev, next),
+          equalsRef.current ? equalsRef.current(prev, next) : shallowEqual(prev, next),
       },
     );
-  }, [store, Boolean(selector)]);
+  }, [store, hasSelector]);
 
-  return useSyncExternalStore(subscribe, stableGetSnapshot, stableGetSnapshot);
+  if (stableReader && selectorChanged) {
+    stableReader.invalidate();
+  }
+
+  const getSnapshot = useCallback(
+    () => (stableReader ? stableReader() : (store.getState() as unknown as TSelected)),
+    [stableReader, store],
+  );
+
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 
 /**
@@ -83,7 +98,6 @@ export function useConcurrent<TState, TSelected = TState>(
 
   const [localEpoch, setLocalEpoch] = useState<Epoch>(() => store.getHead().epoch);
 
-  // Sync localEpoch if the store instance changes.
   useEffect(() => {
     setLocalEpoch(store.getHead().epoch);
     return store.subscribe((record) => {
@@ -97,35 +111,43 @@ export function useConcurrent<TState, TSelected = TState>(
   const activeEpochRef = useRef(activeEpoch);
   activeEpochRef.current = activeEpoch;
 
-  const selectorRef = useRef(selector ?? (identity as (state: TState) => TSelected));
-  selectorRef.current = selector ?? (identity as (state: TState) => TSelected);
+  const effectiveSelector = selector ?? (identity as (state: TState) => TSelected);
+  const selectorRef = useRef(effectiveSelector);
+  const selectorChanged = selectorRef.current !== effectiveSelector;
+  selectorRef.current = effectiveSelector;
 
   const equalsRef = useRef(options?.equals);
   equalsRef.current = options?.equals;
 
+  const hasSelector = Boolean(selector);
+
   const stableReader = useMemo(() => {
-    if (!selector) {
-      return () => store.getSnapshotAt(activeEpochRef.current).state as unknown as TSelected;
+    if (!hasSelector) {
+      return null;
     }
     return createStableSnapshot(
       () => store.getSnapshotAt(activeEpochRef.current).state,
       (state) => selectorRef.current(state),
       {
         equals: (prev, next) =>
-          equalsRef.current ? equalsRef.current(prev, next) : Object.is(prev, next),
+          equalsRef.current ? equalsRef.current(prev, next) : shallowEqual(prev, next),
       },
     );
-  }, [store, Boolean(selector)]);
+  }, [store, hasSelector]);
 
-  return stableReader();
+  if (stableReader && selectorChanged) {
+    stableReader.invalidate();
+  }
+
+  return stableReader
+    ? stableReader()
+    : (store.getSnapshotAt(activeEpoch).state as unknown as TSelected);
 }
 
 export interface UseLensOptions {
   /** Lane to read the versioned Schema Lens on. Defaults to `'transition'`. */
   lane?: Exclude<LanePriority, 'idle'>;
 }
-
-const noopSubscribe = () => () => {};
 
 /**
  * Reads a WeakMap-memoized versioned `SchemaLens` from an MVCC store on either

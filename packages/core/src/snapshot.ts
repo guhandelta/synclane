@@ -6,6 +6,15 @@ export interface StableSnapshotOptions<TResult> {
   equals?: (prev: TResult, next: TResult) => boolean;
 }
 
+export interface StableSnapshotReader<TResult> {
+  (): TResult;
+  /**
+   * Marks the leaf cache stale so the next read re-evaluates the selector while still
+   * preserving the previous object reference if `equals(prev, next)` returns `true`.
+   */
+  invalidate(): void;
+}
+
 interface TrackedRead {
   readonly path: readonly PropertyKey[];
   readonly value: unknown;
@@ -31,6 +40,50 @@ function resolvePath(root: unknown, path: readonly PropertyKey[]): { ok: boolean
 }
 
 /**
+ * Shallow equality check for primitives, plain objects, and arrays using `Object.is`
+ * on entries. Useful as the default `equals` for derived object/array selectors.
+ */
+export function shallowEqual<T>(a: T, b: T): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== 'object' || a === null || typeof b !== 'object' || b === null) {
+    return false;
+  }
+
+  const aIsArray = Array.isArray(a);
+  const bIsArray = Array.isArray(b);
+  if (aIsArray !== bIsArray) return false;
+
+  if (aIsArray && bIsArray) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (!Object.is(a[i], b[i])) return false;
+    }
+    return true;
+  }
+
+  const protoA = Object.getPrototypeOf(a);
+  const protoB = Object.getPrototypeOf(b);
+  if (protoA !== protoB || (protoA !== Object.prototype && protoA !== null)) {
+    return false;
+  }
+
+  const keysA = Object.keys(a as Record<string, unknown>);
+  const keysB = Object.keys(b as Record<string, unknown>);
+  if (keysA.length !== keysB.length) return false;
+
+  for (let i = 0; i < keysA.length; i++) {
+    const key = keysA[i]!;
+    if (
+      !Object.prototype.hasOwnProperty.call(b, key) ||
+      !Object.is((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key])
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
  * Wraps a `getState` + `selector` pair with zero-dependency Proxy leaf tracking so
  * derived objects and arrays preserve `Object.is` referential stability whenever
  * accessed state leaves are unchanged—preventing React's `getSnapshot` caching errors.
@@ -39,16 +92,17 @@ export function createStableSnapshot<TState, TResult>(
   getState: () => TState,
   selector: (state: TState) => TResult,
   options?: StableSnapshotOptions<TResult>,
-): () => TResult {
+): StableSnapshotReader<TResult> {
   const equals = options?.equals ?? Object.is;
 
   let hasCache = false;
+  let invalidated = false;
   let lastRoot: TState | undefined;
   let lastResult: TResult | undefined;
   let trackedReads: TrackedRead[] = [];
 
   const isStillValid = (nextRoot: TState): boolean => {
-    if (!hasCache) return false;
+    if (!hasCache || invalidated) return false;
     if (Object.is(lastRoot, nextRoot)) return true;
     if (trackedReads.length === 0) return false;
 
@@ -64,12 +118,14 @@ export function createStableSnapshot<TState, TResult>(
 
   const evaluate = (root: TState): TResult => {
     const reads: TrackedRead[] = [];
+    invalidated = false;
 
     if (!isPlainTrackable(root)) {
       const nextResult = selector(root);
-      const result = hasCache && equals(lastResult as TResult, nextResult)
-        ? (lastResult as TResult)
-        : nextResult;
+      const result =
+        hasCache && equals(lastResult as TResult, nextResult)
+          ? (lastResult as TResult)
+          : nextResult;
       hasCache = true;
       lastRoot = root;
       lastResult = result;
@@ -91,8 +147,6 @@ export function createStableSnapshot<TState, TResult>(
         get(obj, prop, receiver) {
           const rawValue = Reflect.get(obj, prop, receiver);
 
-          // If a built-in method (e.g. Array.prototype.filter/map) is accessed,
-          // track the parent object reference itself and bind to the raw object.
           if (typeof rawValue === 'function' && !Object.prototype.hasOwnProperty.call(obj, prop)) {
             const parentKey = pathKey(path);
             leafTracker.set(parentKey, { path, value: obj });
@@ -126,15 +180,15 @@ export function createStableSnapshot<TState, TResult>(
     const nextResult = selector(proxiedRoot);
 
     for (const [key, read] of leafTracker) {
-      // Keep only leaf reads (or explicitly tracked containers whose ownKeys/methods ran)
       if (!branchPaths.has(key) || !isPlainTrackable(read.value)) {
         reads.push(read);
       }
     }
 
-    const result = hasCache && equals(lastResult as TResult, nextResult)
-      ? (lastResult as TResult)
-      : nextResult;
+    const result =
+      hasCache && equals(lastResult as TResult, nextResult)
+        ? (lastResult as TResult)
+        : nextResult;
 
     hasCache = true;
     lastRoot = root;
@@ -144,12 +198,18 @@ export function createStableSnapshot<TState, TResult>(
     return result;
   };
 
-  return (): TResult => {
+  const reader = ((): TResult => {
     const currentRoot = getState();
     if (isStillValid(currentRoot)) {
       lastRoot = currentRoot;
       return lastResult as TResult;
     }
     return evaluate(currentRoot);
+  }) as StableSnapshotReader<TResult>;
+
+  reader.invalidate = () => {
+    invalidated = true;
   };
+
+  return reader;
 }

@@ -185,4 +185,39 @@ describe('@synclane/react hooks & concurrent transitions', () => {
     expect(screen.getByTestId('urgent').textContent).toBe('Katherine Johnson');
     expect(screen.getByTestId('concurrent').textContent).toBe('Katherine Johnson');
   });
+
+  it('updates immediately when a prop captured by an inline selector changes', () => {
+    const bus = createSyncLaneBus();
+    const store = createMVCCStore({
+      id: 'prop-selector-store',
+      initialState: {
+        users: {
+          u1: { name: 'Ada' },
+          u2: { name: 'Grace' },
+        } as Record<string, { name: string }>,
+        theme: 'light',
+      },
+      bus,
+    });
+
+    function UserCard({ userId }: { userId: string }) {
+      const headUser = useHead(store, (s) => ({ name: s.users[userId]?.name ?? '' }));
+      const concUser = useConcurrent(store, (s) => ({ name: s.users[userId]?.name ?? '' }));
+      return (
+        <div>
+          <span data-testid="head-user">{headUser.name}</span>
+          <span data-testid="conc-user">{concUser.name}</span>
+        </div>
+      );
+    }
+
+    const { rerender } = render(<UserCard userId="u1" />);
+    expect(screen.getByTestId('head-user').textContent).toBe('Ada');
+    expect(screen.getByTestId('conc-user').textContent).toBe('Ada');
+
+    // Change prop while store state is unchanged -> must NOT return stale 'Ada'
+    rerender(<UserCard userId="u2" />);
+    expect(screen.getByTestId('head-user').textContent).toBe('Grace');
+    expect(screen.getByTestId('conc-user').textContent).toBe('Grace');
+  });
 });
