@@ -35,6 +35,12 @@ export function createSvelteStore<TState, TSelected = TState>(
   };
 }
 
+export interface SvelteRuneOptions<TState, TSelected = TState>
+  extends SignalBridgeOptions<TState, TSelected> {
+  /** Setter callback that updates a Svelte 5 `$state` rune (e.g. `(v) => { count = v; }`). */
+  set: (next: NoInfer<TSelected>) => void;
+}
+
 export interface SvelteRuneBinding<TSelected> {
   /** Initial snapshot value to seed `let state = $state(binding.initial)`. */
   readonly initial: TSelected;
@@ -49,12 +55,11 @@ export interface SvelteRuneBinding<TSelected> {
  */
 export function bindSvelteRune<TState, TSelected = TState>(
   store: MVCCStore<TState>,
-  setRune: (next: TSelected) => void,
-  options?: SignalBridgeOptions<TState, TSelected>,
+  options: SvelteRuneOptions<TState, TSelected>,
 ): SvelteRuneBinding<TSelected> {
   const bridge = createEpochSignalBridge<TState, TSelected>(store, options);
   const initial = bridge.read();
-  const unsub = bridge.subscribe((next) => setRune(next));
+  const unsub = bridge.subscribe((next) => options.set(next));
 
   const dispose: Unsubscribe = () => {
     unsub();

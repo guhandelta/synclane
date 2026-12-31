@@ -80,26 +80,6 @@
   "dependencies": {
     "@synclane/core": "workspace:*"
   },
-  "peerDependencies": {
-    "@angular/core": ">=17.0.0",
-    "solid-js": ">=1.8.0",
-    "svelte": ">=4.0.0",
-    "vue": ">=3.3.0"
-  },
-  "peerDependenciesMeta": {
-    "@angular/core": {
-      "optional": true
-    },
-    "solid-js": {
-      "optional": true
-    },
-    "svelte": {
-      "optional": true
-    },
-    "vue": {
-      "optional": true
-    }
-  },
   "scripts": {
     "build": "tsup",
     "test": "vitest run",
