@@ -93,8 +93,11 @@ export function synclaneGuardPlugin(
       const cleanId = id.split('?')[0] ?? id;
       if (!CODE_FILE_RE.test(cleanId)) return null;
 
-      // Never instrument @synclane/guard itself
-      if (cleanId.includes('@synclane/guard') || cleanId.includes('/packages/guard/')) {
+      // Never instrument @synclane/* internal packages (they emit native telemetry)
+      if (
+        cleanId.includes('@synclane/') ||
+        /\/packages\/(core|react|mfe|guard)\//.test(cleanId)
+      ) {
         return null;
       }
 
