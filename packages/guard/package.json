@@ -1,6 +1,6 @@
 {
   "name": "@synclane/guard",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Dev/CI profiler for React useSyncExternalStore de-optimizations: Vite instrumentation plugin, Sync-Fallback HUD, cross-MFE blame traces, and Vitest/Playwright assertions.",
   "license": "MIT",
   "type": "module",

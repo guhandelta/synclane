@@ -1,6 +1,6 @@
 {
   "name": "@synclane/mfe",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Polyglot microfrontend utilities for @synclane/core: Web Components reactive controller, BroadcastChannel/MessagePort epoch transport, and monorepo slice ownership contracts.",
   "license": "MIT",
   "type": "module",
